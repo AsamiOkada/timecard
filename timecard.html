@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>出退勤タイムカード</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Kaisei Decol', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif; background: #f0f4f8; color: #2d3748; min-height: 100vh; }
+    input, button, th, td, .val, .chip, #live-clock, #today-date { font-family: 'Kaisei Decol', 'Hiragino Sans', serif !important; }
+    header { background: linear-gradient(135deg, #4a6fa5, #6b8cba); color: white; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.12); }
+    header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.06em; display: flex; align-items: center; gap: 8px; }
+    #live-clock { font-size: 2rem; font-weight: 300; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+    #today-date { font-size: 0.85rem; opacity: 0.85; margin-top: 2px; text-align: right; }
+    .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .btn-download { padding: 5px 12px; background: rgba(255,255,255,0.2); color: white; border: 1.5px solid rgba(255,255,255,0.55); border-radius: 7px; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: background .15s; }
+    .btn-download:hover { background: rgba(255,255,255,0.35); }
+    .container { max-width: 780px; margin: 0 auto; padding: 24px 16px; }
+    .card { background: linear-gradient(145deg, #ddeaf8 0%, #ecddf5 100%); border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); padding: 24px; margin-bottom: 20px; }
+    .card-title { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.08em; color: white; background: linear-gradient(135deg, #5878b8 0%, #7b97cc 100%); margin: -24px -24px 20px; padding: 13px 24px; border-radius: 16px 16px 0 0; }
+    .status-strip { display: flex; align-items: center; gap: 10px; background: #f7fafc; border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .status-dot.idle { background: #cbd5e0; }
+    .status-dot.working { background: #68d391; animation: blink 2s infinite; }
+    .status-dot.done { background: #76c7f0; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.45} }
+    #status-text { font-size: 0.95rem; font-weight: 600; }
+    .time-chips { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+    .chip { background: white; border: 1.5px solid #e2e8f0; border-radius: 20px; padding: 3px 10px; font-size: 0.8rem; color: #4a5568; font-variant-numeric: tabular-nums; }
+    .chip em { font-style: normal; color: #a0aec0; margin-right: 3px; font-size: 0.72rem; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    #card-stamp { background: linear-gradient(145deg, #ddeaf8 0%, #ecddf5 100%); }
+    #card-stamp .status-strip { background: rgba(255,255,255,0.42); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.6); }
+    #card-stamp .manual-form { background: rgba(255,255,255,0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.65); }
+    .btn-wrap { margin-bottom: 2px; }
+    .btn { padding: 18px 12px; font-size: 1rem; font-weight: 500; letter-spacing: 0.16em; border-radius: 14px; cursor: pointer; transition: all 0.25s ease; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.7); }
+    .btn:active:not(:disabled) { transform: scale(0.97) translateY(0) !important; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; filter: grayscale(0.3); }
+    .btn-in { background: rgba(195,238,208,0.58); color: #1a4d2e; box-shadow: 0 4px 16px rgba(0,0,0,0.16), 0 1px 3px rgba(0,0,0,0.10), inset 0 1.5px 0 rgba(255,255,255,0.92), inset 0 -1px 0 rgba(0,0,0,0.06); }
+    .btn-in:hover:not(:disabled) { background: rgba(168,224,186,0.80); transform: translateY(-2px); box-shadow: 0 8px 26px rgba(0,0,0,0.20), 0 2px 6px rgba(0,0,0,0.12), inset 0 1.5px 0 rgba(255,255,255,0.96), inset 0 -1px 0 rgba(0,0,0,0.08); }
+    .btn-out { background: rgba(244,196,212,0.58); color: #6b2336; box-shadow: 0 4px 16px rgba(0,0,0,0.16), 0 1px 3px rgba(0,0,0,0.10), inset 0 1.5px 0 rgba(255,255,255,0.92), inset 0 -1px 0 rgba(0,0,0,0.06); }
+    .btn-out:hover:not(:disabled) { background: rgba(234,170,192,0.80); transform: translateY(-2px); box-shadow: 0 8px 26px rgba(0,0,0,0.20), 0 2px 6px rgba(0,0,0,0.12), inset 0 1.5px 0 rgba(255,255,255,0.96), inset 0 -1px 0 rgba(0,0,0,0.08); }
+    .manual-toggle { display: flex; align-items: center; gap: 6px; background: none; border: none; cursor: pointer; color: #718096; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.04em; margin-top: 14px; padding: 6px 0; transition: color .15s; }
+    .manual-toggle:hover { color: #4a5568; }
+    .toggle-arrow { transition: transform .2s; display: inline-block; }
+    .toggle-arrow.open { transform: rotate(90deg); }
+    .manual-form { display: none; margin-top: 14px; background: #f7fafc; border-radius: 10px; padding: 16px; border: 1.5px solid #e2e8f0; }
+    .manual-form.open { display: block; }
+    .manual-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: flex-end; }
+    .fg { display: flex; flex-direction: column; gap: 4px; }
+    .fg label { font-size: 0.74rem; font-weight: 700; color: #718096; letter-spacing: 0.05em; }
+    .fg input { padding: 7px 10px; border: 1.5px solid #e2e8f0; border-radius: 7px; font-size: 0.88rem; color: #2d3748; background: white; outline: none; transition: border-color .15s; font-variant-numeric: tabular-nums; }
+    .fg input:focus { border-color: #76a9d4; }
+    .btn-add { padding: 8px 16px; background: #dce8f5; color: #2c5282; border: 1.5px solid #b8d2ec; border-radius: 7px; font-size: 0.85rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: all .15s; }
+    .btn-add:hover { background: #c8dff2; }
+    .manual-note { font-size: 0.74rem; color: #a0aec0; margin-top: 8px; line-height: 1.6; }
+    .log-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .log-table th { background: #edf2f7; color: #4a5568; text-align: left; padding: 7px 11px; font-weight: 700; font-size: 0.74rem; letter-spacing: 0.05em; }
+    .log-table th:first-child { border-radius: 7px 0 0 7px; }
+    .log-table th:last-child { border-radius: 0 7px 7px 0; }
+    .log-table td { padding: 9px 11px; border-bottom: 1px solid #f0f4f8; font-variant-numeric: tabular-nums; }
+    .log-table tr:last-child td { border-bottom: none; }
+    .empty-row td { color: #a0aec0; text-align: center; padding: 18px; }
+    .midnight-badge { font-size: 0.68rem; background: #e9d8fd; color: #6b46c1; border-radius: 4px; padding: 1px 5px; margin-left: 5px; }
+    .report-controls { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 18px; }
+    .fg-sm { display: flex; flex-direction: column; gap: 4px; }
+    .fg-sm label { font-size: 0.74rem; font-weight: 700; color: #718096; letter-spacing: 0.05em; }
+    .fg-sm input[type="date"] { padding: 7px 10px; border: 1.5px solid #e2e8f0; border-radius: 7px; font-size: 0.88rem; color: #2d3748; background: #f7fafc; outline: none; transition: border-color .15s; }
+    .fg-sm input:focus { border-color: #76a9d4; background: white; }
+    .btn-report { padding: 8px 18px; background: #4a6fa5; color: white; border: none; border-radius: 7px; font-size: 0.88rem; font-weight: 700; cursor: pointer; letter-spacing: 0.04em; transition: background .15s; }
+    .btn-report:hover { background: #3b5a8a; }
+    .btn-csv { padding: 8px 18px; background: white; color: #4a6fa5; border: 2px solid #4a6fa5; border-radius: 7px; font-size: 0.88rem; font-weight: 700; cursor: pointer; transition: all .15s; }
+    .btn-csv:hover { background: #ebf4ff; }
+    .alert-banner { display: flex; align-items: center; gap: 10px; background: #fffbeb; border: 1.5px solid #f6d860; border-radius: 10px; padding: 11px 16px; margin-bottom: 16px; font-size: 0.86rem; color: #744210; }
+    .alert-banner strong { font-weight: 700; }
+    .summary-boxes { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 18px; }
+    .summary-box.over .val { color: #c05621; }
+    .summary-box.pay .val { color: #2e6b3e; font-size: 1.2rem; }
+    .summary-box { background: #f7fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 13px; text-align: center; }
+    .summary-box .val { font-size: 1.5rem; font-weight: 700; color: #4a6fa5; font-variant-numeric: tabular-nums; }
+    .summary-box .lbl { font-size: 0.73rem; color: #718096; margin-top: 3px; }
+    .report-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .report-table th { background: #edf2f7; color: #4a5568; text-align: left; padding: 7px 10px; font-weight: 700; font-size: 0.74rem; letter-spacing: 0.04em; }
+    .report-table td { padding: 7px 10px; border-bottom: 1px solid #f0f4f8; font-variant-numeric: tabular-nums; vertical-align: middle; }
+    .report-table tr:last-child td { border-bottom: none; }
+    .report-table .weekend { background: #fafafa; }
+    .report-table .weekend td { color: #a0aec0; }
+    .report-table .today-row { background: #ebf8ff !important; font-weight: 600; }
+    .row-warn { background: #fffbeb !important; }
+    .cell-miss { font-size: 0.76rem; color: #c05621; background: #feebc8; border-radius: 4px; padding: 2px 7px; font-weight: 700; white-space: nowrap; }
+    .row-cont .date-cell { color: #a0aec0; font-size: 0.78rem; padding-left: 18px !important; }
+    .tag-done { font-size: 0.74rem; background: #f0fff4; color: #38a169; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+    .tag-warn { font-size: 0.74rem; background: #feebc8; color: #c05621; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+    .edit-time { padding: 4px 7px; border: 1.5px solid #76a9d4; border-radius: 6px; font-size: 0.83rem; width: 86px; font-variant-numeric: tabular-nums; outline: none; background: #ebf8ff; }
+    .btn-edit { background: none; border: 1px solid #e2e8f0; color: #718096; border-radius: 5px; padding: 3px 8px; cursor: pointer; font-size: .74rem; transition: all .12s; white-space: nowrap; }
+    .btn-edit:hover { border-color: #76a9d4; color: #2c5282; background: #ebf8ff; }
+    .btn-save { background: #d4edda; color: #2e6b3e; border: 1px solid #b7dcca; border-radius: 5px; padding: 3px 8px; cursor: pointer; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+    .btn-save:hover { background: #c3e6cb; }
+    .btn-cancel-edit { background: none; color: #718096; border: 1px solid #e2e8f0; border-radius: 5px; padding: 3px 8px; cursor: pointer; font-size: .74rem; white-space: nowrap; }
+    .btn-cancel-edit:hover { background: #f7fafc; }
+    .edit-btn-group { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(70px); background: #2d3748; color: white; padding: 11px 22px; border-radius: 10px; font-size: 0.88rem; font-weight: 600; opacity: 0; transition: all .28s ease; z-index: 999; white-space: nowrap; pointer-events: none; }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    @media (max-width: 520px) {
+      .btn-row { grid-template-columns: 1fr; }
+      .summary-boxes { grid-template-columns: 1fr 1fr; }
+      .report-controls { flex-direction: column; align-items: stretch; }
+      .manual-row { grid-template-columns: 1fr 1fr; }
+      .manual-row .btn-add { grid-column: span 2; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="3" y="1" width="16" height="20" rx="2" fill="none" stroke="white" stroke-width="1.5"/>
+      <rect x="7" y="0" width="8" height="3" rx="1.5" fill="white"/>
+      <line x1="6.5" y1="7" x2="15.5" y2="7" stroke="white" stroke-width="1.4" stroke-linecap="round"/>
+      <line x1="6.5" y1="10.5" x2="15.5" y2="10.5" stroke="white" stroke-width="1.4" stroke-linecap="round"/>
+      <line x1="6.5" y1="14" x2="11.5" y2="14" stroke="white" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="15" cy="16.5" r="3.5" fill="white"/>
+      <line x1="15" y1="15" x2="15" y2="17" stroke="#4a6fa5" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="15" y1="17" x2="16.5" y2="17" stroke="#4a6fa5" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>
+    出退勤タイムカード
+  </h1>
+  <div class="header-right">
+    <div id="live-clock">--:--:--</div>
+    <div id="today-date"></div>
+    <button class="btn-download" onclick="downloadHTML()">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v7M3.5 5.5l3 3 3-3M1.5 10.5h10" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      HTMLで保存
+    </button>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="card" id="card-stamp">
+    <div class="card-title">今日の打刻</div>
+    <div class="status-strip">
+      <div class="status-dot idle" id="status-dot"></div>
+      <span id="status-text">未出勤</span>
+      <div class="time-chips" id="time-chips"></div>
+    </div>
+    <div class="btn-wrap">
+      <div class="btn-row">
+        <button class="btn btn-in"  id="btn-in"  onclick="clockIn()">出　勤</button>
+        <button class="btn btn-out" id="btn-out" onclick="clockOut()">退　勤</button>
+      </div>
+    </div>
+    <button class="manual-toggle" onclick="toggleManual()">
+      <span class="toggle-arrow" id="toggle-arrow">▶</span> 手動で時刻を入力する
+    </button>
+    <div class="manual-form" id="manual-form">
+      <div class="manual-row">
+        <div class="fg"><label>日付</label><input type="date" id="m-date"></div>
+        <div class="fg"><label>出勤時刻</label><input type="time" id="m-in" placeholder="09:00"></div>
+        <div class="fg"><label>退勤時刻 <span style="color:#a0aec0;font-weight:400">（任意）</span></label><input type="time" id="m-out" placeholder="18:00"></div>
+        <button class="btn-add" onclick="addManual()">追加</button>
+      </div>
+      <div class="manual-note">※ 退勤時刻が出勤時刻より早い場合は自動で翌日として処理します（深夜またぎ対応）</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">本日の記録</div>
+    <div style="overflow-x:auto;">
+      <table class="log-table">
+        <thead><tr><th>#</th><th>出勤</th><th>退勤</th><th>勤務時間</th><th></th></tr></thead>
+        <tbody id="today-body"><tr class="empty-row"><td colspan="5">まだ打刻がありません</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">期間レポート</div>
+    <div class="report-controls">
+      <div class="fg-sm"><label>開始日</label><input type="date" id="r-start"></div>
+      <div class="fg-sm"><label>終了日</label><input type="date" id="r-end"></div>
+      <button class="btn-report" onclick="generateReport()">集計する</button>
+      <button class="btn-csv" onclick="exportCSV()">CSVで保存</button>
+    </div>
+    <div id="report-area" style="display:none">
+      <div class="alert-banner" id="alert-banner" style="display:none">
+        <span style="font-size:1.1rem">⚠️</span>
+        <span id="alert-msg"></span>
+      </div>
+      <div class="summary-boxes">
+        <div class="summary-box"><div class="val" id="s-days">0</div><div class="lbl">出勤日数</div></div>
+        <div class="summary-box"><div class="val" id="s-total">0:00</div><div class="lbl">合計勤務時間</div></div>
+        <div class="summary-box"><div class="val" id="s-over">0:00</div><div class="lbl">超過勤務時間<span style="font-size:0.68rem;color:#a0aec0;display:block">128h超え分</span></div></div>
+        <div class="summary-box"><div class="val" id="s-pay">¥0</div><div class="lbl">超過勤務料金<span style="font-size:0.68rem;color:#a0aec0;display:block">超過時間×6,250円</span></div></div>
+        <div class="summary-box"><div class="val" id="s-avg">0:00</div><div class="lbl">1日平均</div></div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="report-table">
+          <thead><tr><th>日付</th><th>曜日</th><th>出勤</th><th>退勤</th><th>勤務時間</th><th>状態</th><th>操作</th></tr></thead>
+          <tbody id="report-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'timecard_v2';
+const WEEKDAYS = ['日','月','火','水','木','金','土'];
+
+function load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; } }
+function save(r) { localStorage.setItem(STORAGE_KEY, JSON.stringify(r)); }
+
+function fmt(d) { return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function hhmmss(d) { return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0'); }
+function hhmm(iso) { if (!iso) return '--'; const d=new Date(iso); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function isoToTimeVal(iso) { if (!iso) return ''; const d=new Date(iso); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function durMin(i,o) { if (!i||!o) return null; return (new Date(o)-new Date(i))/60000; }
+function minToHM(m) { if (m==null||isNaN(m)||m<0) return '--:--'; return Math.floor(m/60)+':'+String(Math.round(m%60)).padStart(2,'0'); }
+function todayKey() { return fmt(new Date()); }
+function isMidnightCross(key,outISO) { if (!outISO) return false; return fmt(new Date(outISO))!==key; }
+function findOpenSession(records) {
+  const keys=Object.keys(records).sort().reverse();
+  for (const key of keys) { const recs=records[key]; for (let i=recs.length-1;i>=0;i--) { if (recs[i].in&&!recs[i].out) return {key,idx:i}; } }
+  return null;
+}
+
+function updateClock() {
+  const n=new Date();
+  document.getElementById('live-clock').textContent=hhmmss(n);
+  document.getElementById('today-date').textContent=n.getFullYear()+'年'+(n.getMonth()+1)+'月'+n.getDate()+'日（'+WEEKDAYS[n.getDay()]+'）';
+}
+setInterval(updateClock,1000); updateClock();
+
+function clockIn() {
+  const now=new Date(); const key=fmt(now); const r=load();
+  if (!r[key]) r[key]=[];
+  if (findOpenSession(r)) { showToast('⚠️ 未退勤の打刻があります。先に退勤してください。'); return; }
+  r[key].push({in:now.toISOString(),out:null}); save(r);
+  showToast('✅ 出勤しました  '+hhmmss(now)); refresh();
+}
+function clockOut() {
+  const now=new Date(); const r=load(); const open=findOpenSession(r);
+  if (!open) { showToast('⚠️ 出勤打刻がありません'); return; }
+  r[open.key][open.idx].out=now.toISOString();
+  const mins=durMin(r[open.key][open.idx].in,now.toISOString()); save(r);
+  const cross=isMidnightCross(open.key,now.toISOString())?'（日付またぎ）':'';
+  showToast('👋 退勤しました  '+hhmmss(now)+'  勤務 '+minToHM(mins)+cross); refresh();
+}
+
+function toggleManual() {
+  const form=document.getElementById('manual-form'); const arrow=document.getElementById('toggle-arrow');
+  arrow.classList.toggle('open',form.classList.toggle('open'));
+}
+function addManual() {
+  const dateVal=document.getElementById('m-date').value;
+  const inVal=document.getElementById('m-in').value;
+  const outVal=document.getElementById('m-out').value;
+  if (!dateVal) { showToast('⚠️ 日付を入力してください'); return; }
+  if (!inVal) { showToast('⚠️ 出勤時刻を入力してください'); return; }
+  const inISO=new Date(dateVal+'T'+inVal+':00').toISOString();
+  let outISO=null;
+  if (outVal) { let outDate=dateVal; if (outVal<inVal) { const d=new Date(dateVal); d.setDate(d.getDate()+1); outDate=fmt(d); } outISO=new Date(outDate+'T'+outVal+':00').toISOString(); }
+  const r=load(); if (!r[dateVal]) r[dateVal]=[];
+  r[dateVal].push({in:inISO,out:outISO}); save(r);
+  document.getElementById('m-in').value=''; document.getElementById('m-out').value='';
+  showToast('✅ 手動入力しました'+(outISO&&fmt(new Date(outISO))!==dateVal?'（翌日退勤）':'')); refresh();
+}
+function deleteEntry(key,idx) {
+  if (!confirm('この記録を削除しますか？')) return;
+  const r=load(); r[key].splice(idx,1); if (r[key].length===0) delete r[key]; save(r); refresh();
+}
+
+function refresh() {
+  const r=load(); const key=todayKey(); const recs=r[key]||[]; const open=findOpenSession(r);
+  const dot=document.getElementById('status-dot'); const stxt=document.getElementById('status-text'); const chips=document.getElementById('time-chips');
+  chips.innerHTML=''; dot.className='status-dot idle'; stxt.textContent='未出勤';
+  if (open) {
+    dot.className='status-dot working'; stxt.textContent='勤務中';
+    chips.innerHTML=`<div class="chip"><em>出勤</em>${hhmm(r[open.key][open.idx].in)}</div>`;
+  } else if (recs.length>0) {
+    const last=recs.filter(x=>x.out).pop();
+    if (last) { dot.className='status-dot done'; stxt.textContent='退勤済み'; chips.innerHTML=`<div class="chip"><em>出勤</em>${hhmm(last.in)}</div><div class="chip"><em>退勤</em>${hhmm(last.out)}</div>`; }
+  }
+  document.getElementById('btn-in').disabled=!!open;
+  document.getElementById('btn-out').disabled=!open;
+  const tbody=document.getElementById('today-body');
+  if (recs.length===0) { tbody.innerHTML='<tr class="empty-row"><td colspan="5">まだ打刻がありません</td></tr>'; return; }
+  tbody.innerHTML='';
+  recs.forEach((rec,i) => {
+    const mins=durMin(rec.in,rec.out); const cross=isMidnightCross(key,rec.out);
+    const outCell=rec.out?hhmm(rec.out)+(cross?'<span class="midnight-badge">翌日</span>':''):'<span style="color:#e53e3e;font-size:.8rem">未退勤</span>';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${i+1}</td><td>${hhmm(rec.in)}</td><td>${outCell}</td><td>${mins!==null?minToHM(mins):'--:--'}</td><td><button onclick="deleteEntry('${key}',${i})" style="background:none;border:1px solid #fbb6ce;color:#d53f8c;border-radius:5px;padding:2px 7px;cursor:pointer;font-size:.75rem;">削除</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function buildReportRows(startKey,endKey) {
+  const r=load(); const rows=[]; let cur=new Date(startKey+'T00:00:00'); const end=new Date(endKey+'T23:59:59');
+  while (cur<=end) {
+    const key=fmt(cur); const recs=r[key]||[]; const wd=cur.getDay(); const isWE=(wd===0||wd===6);
+    if (recs.length===0) { rows.push({key,idx:-1,rec:null,wd,isWE,first:true}); }
+    else { recs.forEach((rec,idx)=>{ rows.push({key,idx,rec,wd,isWE,first:idx===0}); }); }
+    cur.setDate(cur.getDate()+1);
+  }
+  return rows;
+}
+
+function generateReport() {
+  const area=document.getElementById('report-area');
+  if (area.style.display!=='none') { area.style.display='none'; return; }
+  const s=document.getElementById('r-start').value; const e=document.getElementById('r-end').value;
+  if (!s||!e) { showToast('⚠️ 期間を指定してください'); return; }
+  if (s>e) { showToast('⚠️ 開始日が終了日より後です'); return; }
+  const rows=buildReportRows(s,e); const today=todayKey(); const tbody=document.getElementById('report-body');
+  tbody.innerHTML=''; let totalMins=0,alertCount=0; const workDaySet=new Set();
+  rows.forEach(row=>{ if (row.rec) { const {in:inISO,out:outISO}=row.rec; if (!inISO||!outISO) alertCount++; if (inISO) workDaySet.add(row.key); if (inISO&&outISO) totalMins+=durMin(inISO,outISO); } });
+  const banner=document.getElementById('alert-banner'); const alertMsg=document.getElementById('alert-msg');
+  if (alertCount>0) { alertMsg.innerHTML=`<strong>${alertCount}件</strong>の出勤または退勤が未入力です。下の一覧の「編集」から修正できます。`; banner.style.display='flex'; } else { banner.style.display='none'; }
+  const workDays=workDaySet.size;
+  const overMins=Math.max(0, totalMins - 128*60);
+  const overPay=Math.floor(overMins/60 * 6250 + (overMins%60)/60 * 6250);
+  document.getElementById('s-days').textContent=workDays;
+  document.getElementById('s-total').textContent=minToHM(totalMins);
+  document.getElementById('s-over').textContent=minToHM(overMins);
+  document.getElementById('s-pay').textContent='¥'+overPay.toLocaleString();
+  document.getElementById('s-avg').textContent=workDays>0?minToHM(totalMins/workDays):'0:00';
+  // 超過あり時は色を変える
+  document.querySelector('#s-over').closest('.summary-box').classList.toggle('over', overMins>0);
+  document.querySelector('#s-pay').closest('.summary-box').classList.toggle('pay', overMins>0);
+  document.getElementById('report-area').style.display='block';
+  rows.forEach(row=>renderReportRow(tbody,row,today));
+}
+
+function renderReportRow(tbody,row,today) {
+  const {key,idx,rec,wd,isWE,first}=row; const tr=document.createElement('tr');
+  tr.dataset.key=key; tr.dataset.idx=idx;
+  if (isWE) tr.classList.add('weekend');
+  if (key===today) tr.classList.add('today-row');
+  if (!rec) { tr.innerHTML=`<td class="date-cell">${key}</td><td style="color:${wd===0?'#e53e3e':wd===6?'#3182ce':'inherit'}">${WEEKDAYS[wd]}</td><td>--</td><td>--</td><td>--:--</td><td></td><td></td>`; tbody.appendChild(tr); return; }
+  const {in:inISO,out:outISO}=rec;
+  if (!inISO||!outISO) tr.classList.add('row-warn');
+  if (!first) tr.classList.add('row-cont');
+  const mins=durMin(inISO,outISO); const cross=isMidnightCross(key,outISO);
+  let statusHTML=!inISO?'<span class="tag-warn">出勤未入力</span>':!outISO?'<span class="tag-warn">退勤未入力</span>':'<span class="tag-done">完了</span>';
+  const inDisp=inISO?hhmm(inISO):'<span class="cell-miss">未入力</span>';
+  const outDisp=outISO?hhmm(outISO)+(cross?'<span class="midnight-badge">翌日</span>':''):'<span class="cell-miss">未入力</span>';
+  tr.innerHTML=`<td class="date-cell">${first?key:'<span style="color:#cbd5e0">└</span>'}</td><td style="color:${wd===0?'#e53e3e':wd===6?'#3182ce':'inherit'}">${first?WEEKDAYS[wd]:''}</td><td class="cell-in">${inDisp}</td><td class="cell-out">${outDisp}</td><td class="cell-dur">${mins!==null?minToHM(mins):'--:--'}</td><td class="cell-status">${statusHTML}</td><td class="cell-ops"><button class="btn-edit" onclick="startEdit(this)">編集</button></td>`;
+  tbody.appendChild(tr);
+}
+
+function startEdit(btn) {
+  const tr=btn.closest('tr'); const key=tr.dataset.key; const idx=parseInt(tr.dataset.idx);
+  if (idx<0) return; const r=load(); const rec=(r[key]||[])[idx]; if (!rec) return;
+  tr.querySelector('.cell-in').innerHTML=`<input class="edit-time" type="time" id="ei-in" value="${isoToTimeVal(rec.in)}">`;
+  tr.querySelector('.cell-out').innerHTML=`<input class="edit-time" type="time" id="ei-out" value="${isoToTimeVal(rec.out)}">`;
+  tr.querySelector('.cell-ops').innerHTML=`<div class="edit-btn-group"><button class="btn-save" onclick="saveEdit(this)">保存</button><button class="btn-cancel-edit" onclick="cancelEdit(this)">取消</button></div>`;
+}
+function saveEdit(btn) {
+  const tr=btn.closest('tr'); const key=tr.dataset.key; const idx=parseInt(tr.dataset.idx);
+  const inVal=tr.querySelector('#ei-in').value; const outVal=tr.querySelector('#ei-out').value;
+  if (!inVal&&!outVal) { showToast('⚠️ 出勤か退勤のどちらかは入力してください'); return; }
+  const r=load(); const rec=(r[key]||[])[idx]; if (!rec) return;
+  r[key][idx].in=inVal?new Date(key+'T'+inVal+':00').toISOString():null;
+  if (outVal) { let outDate=key; if (inVal&&outVal<inVal) { const d=new Date(key); d.setDate(d.getDate()+1); outDate=fmt(d); } r[key][idx].out=new Date(outDate+'T'+outVal+':00').toISOString(); } else { r[key][idx].out=null; }
+  save(r); showToast('✅ 修正を保存しました');
+  const s=document.getElementById('r-start').value; const e=document.getElementById('r-end').value;
+  if (s&&e) generateReport(); refresh();
+}
+function cancelEdit(btn) { const s=document.getElementById('r-start').value; const e=document.getElementById('r-end').value; if (s&&e) generateReport(); }
+
+function exportCSV() {
+  const s=document.getElementById('r-start').value; const e=document.getElementById('r-end').value;
+  if (!s||!e) { showToast('⚠️ 期間を指定してください'); return; }
+  const rows=buildReportRows(s,e); const lines=['\uFEFF日付,曜日,出勤時刻,退勤時刻,勤務時間（分）,勤務時間,備考'];
+  rows.forEach(({key,idx,rec,wd})=>{
+    const wdStr=WEEKDAYS[wd]; if (!rec) { lines.push(`${key},${wdStr},,,,,`); return; }
+    const inStr=rec.in?hhmm(rec.in):''; const outStr=rec.out?hhmm(rec.out):'';
+    const mins=durMin(rec.in,rec.out); const minsR=mins!==null?Math.round(mins):''; const durStr=mins!==null?minToHM(mins):'';
+    const cross=isMidnightCross(key,rec.out)?'日付またぎ':'';
+    const r=load(); const sessionCount=(r[key]||[]).length;
+    const note=sessionCount>1?`セッション${idx+1}${cross?' '+cross:''}`:cross;
+    lines.push(`${key},${wdStr},${inStr},${outStr},${minsR},${durStr},${note}`);
+  });
+  const blob=new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download=`timecard_${s}_${e}.csv`; a.click(); URL.revokeObjectURL(url);
+  showToast('📥 CSV保存: timecard_'+s+'_'+e+'.csv');
+}
+
+function downloadHTML() {
+  const src = document.documentElement.outerHTML;
+  const blob = new Blob(['<!DOCTYPE html>\n' + src], {type: 'text/html;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'timecard.html'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('💾 timecard.html を保存しました');
+}
+
+function showToast(msg) {
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(window._tt); window._tt=setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+(function init() {
+  const today=todayKey();
+  document.getElementById('m-date').value=today;
+  // デフォルト期間: 今月26日〜翌月25日
+  const n=new Date();
+  const y=n.getFullYear(), m=n.getMonth()+1;
+  const endM=m===12?1:m+1, endY=m===12?y+1:y;
+  document.getElementById('r-start').value=`${y}-${String(m).padStart(2,'0')}-26`;
+  document.getElementById('r-end').value=`${endY}-${String(endM).padStart(2,'0')}-25`;
+  refresh();
+})();
+</script>
+</body>
+</html>
