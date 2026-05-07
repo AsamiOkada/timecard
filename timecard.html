@@ -131,10 +131,20 @@
   <div class="header-right">
     <div id="live-clock">--:--:--</div>
     <div id="today-date"></div>
-    <button class="btn-download" onclick="downloadHTML()">
-      <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v7M3.5 5.5l3 3 3-3M1.5 10.5h10" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      HTMLで保存
-    </button>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+      <button class="btn-download" onclick="downloadHTML()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v7M3.5 5.5l3 3 3-3M1.5 10.5h10" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        HTMLで保存
+      </button>
+      <button class="btn-download" onclick="exportJSON()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1v7M3.5 5.5l3 3 3-3M1.5 10.5h10" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        データを書き出す
+      </button>
+      <button class="btn-download" onclick="importJSON()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 9v-7M3.5 4.5l3-3 3 3M1.5 10.5h10" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        データを読み込む
+      </button>
+    </div>
   </div>
 </header>
 
@@ -211,6 +221,7 @@
 <div id="toast"></div>
 
 <script>
+const __EMBEDDED__ = null; /* __DATA_SLOT__ */
 const STORAGE_KEY = 'timecard_v2';
 const WEEKDAYS = ['日','月','火','水','木','金','土'];
 
@@ -344,7 +355,7 @@ function renderReportRow(tbody,row,today) {
   tr.dataset.key=key; tr.dataset.idx=idx;
   if (isWE) tr.classList.add('weekend');
   if (key===today) tr.classList.add('today-row');
-  if (!rec) { tr.innerHTML=`<td class="date-cell">${key}</td><td style="color:${wd===0?'#e53e3e':wd===6?'#3182ce':'inherit'}">${WEEKDAYS[wd]}</td><td>--</td><td>--</td><td>--:--</td><td></td><td></td>`; tbody.appendChild(tr); return; }
+  if (!rec) { tr.innerHTML=`<td class="date-cell">${key}</td><td style="color:${wd===0?'#e53e3e':wd===6?'#3182ce':'inherit'}">${WEEKDAYS[wd]}</td><td class="cell-in">--</td><td class="cell-out">--</td><td>--:--</td><td></td><td class="cell-ops"><button class="btn-edit" onclick="startAdd(this)">追加</button></td>`; tbody.appendChild(tr); return; }
   const {in:inISO,out:outISO}=rec;
   if (!inISO||!outISO) tr.classList.add('row-warn');
   if (!first) tr.classList.add('row-cont');
@@ -376,6 +387,52 @@ function saveEdit(btn) {
 }
 function cancelEdit(btn) { const s=document.getElementById('r-start').value; const e=document.getElementById('r-end').value; if (s&&e) generateReport(); }
 
+function startAdd(btn) {
+  const tr=btn.closest('tr'); const key=tr.dataset.key;
+  tr.querySelector('.cell-in').innerHTML=`<input class="edit-time" type="time" id="ei-in" value="">`;
+  tr.querySelector('.cell-out').innerHTML=`<input class="edit-time" type="time" id="ei-out" value="">`;
+  tr.querySelector('.cell-ops').innerHTML=`<div class="edit-btn-group"><button class="btn-save" onclick="saveAdd(this)">保存</button><button class="btn-cancel-edit" onclick="cancelEdit(this)">取消</button></div>`;
+}
+function saveAdd(btn) {
+  const tr=btn.closest('tr'); const key=tr.dataset.key;
+  const inVal=tr.querySelector('#ei-in').value; const outVal=tr.querySelector('#ei-out').value;
+  if (!inVal) { showToast('⚠️ 出勤時刻を入力してください'); return; }
+  const inISO=new Date(key+'T'+inVal+':00').toISOString();
+  let outISO=null;
+  if (outVal) { let outDate=key; if (outVal<inVal) { const d=new Date(key); d.setDate(d.getDate()+1); outDate=fmt(d); } outISO=new Date(outDate+'T'+outVal+':00').toISOString(); }
+  const r=load(); if (!r[key]) r[key]=[];
+  r[key].push({in:inISO,out:outISO}); save(r);
+  showToast('✅ 追加しました');
+  const s=document.getElementById('r-start').value; const e=document.getElementById('r-end').value;
+  if (s&&e) generateReport(); refresh();
+}
+
+function exportJSON() {
+  const data=load();
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8;'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download=`timecard_backup_${fmt(new Date())}.json`; a.click(); URL.revokeObjectURL(url);
+  showToast('💾 バックアップを保存しました');
+}
+function importJSON() {
+  const input=document.createElement('input');
+  input.type='file'; input.accept='.json';
+  input.onchange=function(e) {
+    const file=e.target.files[0]; if (!file) return;
+    const reader=new FileReader();
+    reader.onload=function(ev) {
+      try {
+        const data=JSON.parse(ev.target.result);
+        if (typeof data!=='object'||Array.isArray(data)) throw new Error('不正なデータ形式です');
+        if (!confirm('現在のデータを上書きして復元します。よろしいですか？')) return;
+        save(data); showToast('✅ データを復元しました'); refresh();
+      } catch(err) { showToast('⚠️ 読み込み失敗: '+err.message); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
 function exportCSV() {
   const s=document.getElementById('r-start').value; const e=document.getElementById('r-end').value;
   if (!s||!e) { showToast('⚠️ 期間を指定してください'); return; }
@@ -396,13 +453,18 @@ function exportCSV() {
 }
 
 function downloadHTML() {
-  const src = document.documentElement.outerHTML;
+  const data = load();
+  let src = document.documentElement.outerHTML;
+  src = src.replace(
+    'const __EMBEDDED__ = null; /* __DATA_SLOT__ */',
+    'const __EMBEDDED__ = ' + JSON.stringify(data) + '; /* __DATA_SLOT__ */'
+  );
   const blob = new Blob(['<!DOCTYPE html>\n' + src], {type: 'text/html;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = 'timecard.html'; a.click();
   URL.revokeObjectURL(url);
-  showToast('💾 timecard.html を保存しました');
+  showToast('💾 timecard.html を保存しました（データ込み）');
 }
 
 function showToast(msg) {
@@ -411,14 +473,15 @@ function showToast(msg) {
 }
 
 (function init() {
+  if (__EMBEDDED__) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(__EMBEDDED__)); } catch(e){} }
   const today=todayKey();
   document.getElementById('m-date').value=today;
   // デフォルト期間: 今月26日〜翌月25日
   const n=new Date();
   const y=n.getFullYear(), m=n.getMonth()+1;
-  const endM=m===12?1:m+1, endY=m===12?y+1:y;
-  document.getElementById('r-start').value=`${y}-${String(m).padStart(2,'0')}-26`;
-  document.getElementById('r-end').value=`${endY}-${String(endM).padStart(2,'0')}-25`;
+  const startM=m===1?12:m-1, startY=m===1?y-1:y;
+  document.getElementById('r-start').value=`${startY}-${String(startM).padStart(2,'0')}-26`;
+  document.getElementById('r-end').value=`${y}-${String(m).padStart(2,'0')}-25`;
   refresh();
 })();
 </script>
